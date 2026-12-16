@@ -1,0 +1,8 @@
+-- (Opcional) Recarga automática cada hora, minuto 50 (GitHub descarga los datos en el minuto 25).
+-- Ejecutar con ··· » Execute immediate. Para pararla: ALTER TASK CALIDAD_AIRE.AIRE.TAREA_CARGA SUSPEND;
+CREATE OR REPLACE TASK CALIDAD_AIRE.AIRE.TAREA_CARGA
+  WAREHOUSE = COMPUTE_WH
+  SCHEDULE = 'USING CRON 50 * * * * Europe/Madrid'
+AS CALL CALIDAD_AIRE.PUBLIC.CARGAR_AIRE('CALIDAD_AIRE.PUBLIC.CALIDAD_AIRE');
+
+ALTER TASK CALIDAD_AIRE.AIRE.TAREA_CARGA RESUME;

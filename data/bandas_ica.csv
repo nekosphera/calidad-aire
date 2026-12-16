@@ -1,0 +1,31 @@
+contaminante,categoria_id,categoria,desde,hasta,color
+PM25,1,Buena,0,10,#50F0E6
+PM25,2,Razonablemente buena,11,20,#50CCAA
+PM25,3,Regular,21,25,#F0E641
+PM25,4,Desfavorable,26,50,#FF5050
+PM25,5,Muy desfavorable,51,75,#960032
+PM25,6,Extremadamente desfavorable,76,800,#7D2181
+PM10,1,Buena,0,20,#50F0E6
+PM10,2,Razonablemente buena,21,40,#50CCAA
+PM10,3,Regular,41,50,#F0E641
+PM10,4,Desfavorable,51,100,#FF5050
+PM10,5,Muy desfavorable,101,150,#960032
+PM10,6,Extremadamente desfavorable,151,1200,#7D2181
+NO2,1,Buena,0,40,#50F0E6
+NO2,2,Razonablemente buena,41,90,#50CCAA
+NO2,3,Regular,91,120,#F0E641
+NO2,4,Desfavorable,121,230,#FF5050
+NO2,5,Muy desfavorable,231,340,#960032
+NO2,6,Extremadamente desfavorable,341,1000,#7D2181
+O3,1,Buena,0,50,#50F0E6
+O3,2,Razonablemente buena,51,100,#50CCAA
+O3,3,Regular,101,130,#F0E641
+O3,4,Desfavorable,131,240,#FF5050
+O3,5,Muy desfavorable,241,380,#960032
+O3,6,Extremadamente desfavorable,381,800,#7D2181
+SO2,1,Buena,0,100,#50F0E6
+SO2,2,Razonablemente buena,101,200,#50CCAA
+SO2,3,Regular,201,350,#F0E641
+SO2,4,Desfavorable,351,500,#FF5050
+SO2,5,Muy desfavorable,501,750,#960032
+SO2,6,Extremadamente desfavorable,751,1250,#7D2181
