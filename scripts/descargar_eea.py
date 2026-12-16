@@ -9,6 +9,7 @@ concentraciones horarias de las estaciones de calidad del aire de Andalucía.
 
 Columnas de los CSV diarios:
   fecha_hora, estacion, no2, o3, pm10, pm25, so2   (µg/m³, valores horarios)
+  fecha_hora = hora de inicio del periodo, en UTC
 
 Es incremental: cada ejecución vuelve a pedir los últimos DIAS_REPASO días
 (llegan datos con retraso) y añade los nuevos. La primera vez descarga desde

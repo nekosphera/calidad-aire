@@ -20,7 +20,7 @@ de los informes oficiales. GitHub comprueba **cada hora** (minuto 25) si hay dat
 | `scripts/descargar_eea.py` | Descarga desde la EEA (lo ejecuta GitHub cada hora) |
 
 Notas:
-- `fecha_hora` es la **hora de inicio** del periodo de medición, tal como la publica la EEA.
+- `fecha_hora` es la **hora de inicio** del periodo de medición, en **UTC** (en España: +1 h en invierno, +2 h en verano).
 - `estacion` es el código nacional de 8 cifras: provincia (2) + municipio INE (3) + estación (3).
 - Los valores marcados como no válidos por la red ya están quitados.
 
