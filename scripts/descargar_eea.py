@@ -28,9 +28,9 @@ import requests
 
 API = "https://eeadmz1-downloads-api-appservice.azurewebsites.net/"
 META = "https://discomap.eea.europa.eu/App/AQViewer/download?fqn=Airquality_Dissem.b2g.measurements&f=csv"
-INICIO = pd.Timestamp("2025-01-01")
+INICIO = pd.Timestamp("2026-01-01")   # antes de 2026 la EEA solo tiene las estaciones de Sevilla capital
 DIAS_REPASO = 4
-DIAS_CAMS = 45          # historial del modelo CAMS que se guarda (es un complemento)
+DIAS_CAMS = 30          # historial del modelo CAMS que se guarda (es un complemento)
 # Código INE de provincia = 2 primeras cifras del código nacional de estación
 PROVINCIAS = {"04": "Almería", "11": "Cádiz", "14": "Córdoba", "18": "Granada",
               "21": "Huelva", "23": "Jaén", "29": "Málaga", "41": "Sevilla"}
@@ -107,10 +107,10 @@ def ultimo_dia(carpeta):
     return pd.Timestamp(f"{a}-{m}-{d}")
 
 
-def tramos(desde, hasta):
-    """Tramos de un mes como máximo (para no pedir demasiado de golpe)."""
+def tramos(desde, hasta, dias=None):
+    """Tramos de un mes (o de `dias` días) como máximo, para no pedir demasiado de golpe."""
     while desde < hasta:
-        fin = min(desde + pd.offsets.MonthBegin(1), hasta)
+        fin = min(desde + (pd.Timedelta(days=dias) if dias else pd.offsets.MonthBegin(1)), hasta)
         yield desde, fin
         desde = fin
 
@@ -126,18 +126,18 @@ def subir(mensaje):
         subprocess.run(["git", "push", "-q"], check=True)
 
 
-def actualizar(dataset, carpeta, inicio=INICIO):
+def actualizar(dataset, carpeta, inicio=INICIO, dias=None):
     ahora = pd.Timestamp.utcnow().tz_localize(None).floor("h") + pd.Timedelta(hours=1)
     ult = ultimo_dia(carpeta)
     desde = inicio if ult is None else max(inicio, ult - pd.Timedelta(days=DIAS_REPASO))
     total = 0
-    for a, b in tramos(desde, ahora):
+    for a, b in tramos(desde, ahora, dias):
         print(f"{carpeta}: {a:%Y-%m-%d} → {b:%Y-%m-%d}", flush=True)
         ancho = a_ancho(pedir(dataset, a, b))
         n = guardar(ancho, carpeta)
         print(f"  {len(ancho)} filas, {ancho['estacion'].nunique()} estaciones, {n} días actualizados", flush=True)
         total += n
-        if b - a > pd.Timedelta(days=7):
+        if b - a >= pd.Timedelta(days=7):
             subir(f"Calidad del aire ({carpeta}) {a:%Y-%m}")
     return total
 
@@ -229,7 +229,7 @@ if __name__ == "__main__":
     n1 = actualizar(1, "mediciones")
     try:
         hoy = pd.Timestamp.utcnow().tz_localize(None).floor("D")
-        n2 = actualizar(4, "cams", inicio=hoy - pd.Timedelta(days=DIAS_CAMS))
+        n2 = actualizar(4, "cams", inicio=hoy - pd.Timedelta(days=DIAS_CAMS), dias=3)
     except Exception as e:       # el modelo CAMS es un extra: si falla, seguimos
         print("Aviso: CAMS no disponible:", e)
         n2 = 0
