@@ -1,8 +1,0 @@
-name: Explorar (temporal)
-on: workflow_dispatch
-jobs:
-  explorar:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip install pandas pyarrow requests && python scripts/explorar.py
