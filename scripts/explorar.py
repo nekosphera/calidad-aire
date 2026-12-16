@@ -7,22 +7,38 @@ API = "https://eeadmz1-downloads-api-appservice.azurewebsites.net/"
 META = "https://discomap.eea.europa.eu/App/AQViewer/download?fqn=Airquality_Dissem.b2g.measurements&f=csv"
 pd.set_option("display.width", 250); pd.set_option("display.max_columns", 40)
 
-t = time.time()
-r = requests.get(META, timeout=600)
-print("META", r.status_code, len(r.content), "bytes", round(time.time() - t), "s", r.headers.get("content-type"))
-raw = r.content
-if raw[:2] == b"PK":
-    z = zipfile.ZipFile(io.BytesIO(raw)); print(z.namelist()); raw = z.read(z.namelist()[0])
-m = pd.read_csv(io.BytesIO(raw), low_memory=False)
-print(m.columns.tolist())
-print(m.head(3).T)
-es = m[m.iloc[:, 0].astype(str).str.contains("Spain|ES", regex=True)]
-print("filas España", len(es))
-for c in m.columns:
-    if "etwork" in c or "Type" in c or "Area" in c or "Pollutant" in c:
-        print("==", c); print(es[c].value_counts().head(40))
-an = es[es.apply(lambda f: "andaluc" in " ".join(map(str, f.values)).lower(), axis=1)]
-print("filas con 'andaluc'", len(an)); print(an.head(5).T)
+def probar(url, **kw):
+    try:
+        r = requests.get(url, timeout=300, **kw)
+        print("GET", url[:120], r.status_code, len(r.content), r.headers.get("content-type"))
+        return r
+    except Exception as e:
+        print("ERROR", url[:120], e)
+
+ARC = "https://air.discomap.eea.europa.eu/arcgis/rest/services/AirQuality/AirQualityDownloadServiceEUMonitoringStations/MapServer"
+r = probar(ARC + "?f=pjson")
+if r is not None and r.ok: print(r.text[:3000])
+r = probar(ARC + "/0?f=pjson")
+if r is not None and r.ok: print(r.text[:4000])
+r = probar(ARC + "/0/query", params={"where": "1=1", "outFields": "*", "f": "json", "resultRecordCount": 3})
+if r is not None and r.ok: print(r.text[:3000])
+for u in (META, "https://discomap.eea.europa.eu/map/fme/metadata/PanEuropean_metadata.csv"):
+    r = probar(u)
+    if r is not None and r.ok and r.content[:20].find(b"<") < 0:
+        raw = r.content
+        if raw[:2] == b"PK":
+            z = zipfile.ZipFile(io.BytesIO(raw)); raw = z.read(z.namelist()[0])
+        txt = raw[:3000].decode("utf-8", "replace"); print(txt)
+        sep = "\t" if txt.count("\t") > txt.count(",") else ","
+        m = pd.read_csv(io.BytesIO(raw), sep=sep, low_memory=False)
+        print(m.columns.tolist())
+        es = m[m.apply(lambda f: "ES" == str(f.iloc[0])[:2] or "Spain" in str(f.iloc[0]), axis=1)]
+        print("filas España", len(es))
+        an = es[es.apply(lambda f: "andaluc" in " ".join(map(str, f.values)).lower(), axis=1)]
+        print("filas con andaluc", len(an)); print(an.head(3).T)
+        for c in m.columns:
+            if any(k in c.lower() for k in ("network", "type", "area")):
+                print("==", c); print(es[c].value_counts().head(40))
 
 for ds in (1, 4, 5):
     body = {"countries": ["ES"], "cities": [], "pollutants": ["NO2", "O3", "PM10", "PM2.5", "SO2"],
