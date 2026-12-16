@@ -4,6 +4,7 @@
 # La primera vez carga todo; después solo vuelve a leer los últimos días (MERGE).
 # Uso: CALL CARGAR_AIRE('<BD>.<ESQUEMA>.<REPO>');   (ver snowflake/instalar.sql)
 import datetime as dt
+import re
 
 DIAS_REPASO = 5          # días que se vuelven a leer en cada carga (llegan datos con retraso)
 CONT = ["NO2", "O3", "PM10", "PM25", "SO2"]
@@ -15,13 +16,8 @@ def _nombre_completo(session, repo):
     return repo
 
 
-def _meses(desde, hasta):
-    """Lista 'AAAA/MM' de los meses entre dos fechas (ambos incluidos)."""
-    a, m, res = desde.year, desde.month, []
-    while (a, m) <= (hasta.year, hasta.month):
-        res.append(f"{a:04d}/{m:02d}")
-        a, m = (a + 1, 1) if m == 12 else (a, m + 1)
-    return res
+def _fila(r):
+    return {k.lower().strip('"'): v for k, v in r.as_dict().items()}
 
 
 def _cargar_horario(session, esquema, stage, origen, carpeta, tabla):
@@ -33,22 +29,28 @@ def _cargar_horario(session, esquema, stage, origen, carpeta, tabla):
                         {cols},
                         CONSTRAINT PK_{tabla} PRIMARY KEY (FECHA_HORA, ESTACION))""").collect()
 
-    ultimo = session.sql(f"SELECT MAX(FECHA_HORA) FROM {esquema}.{tabla}").collect()[0][0]
-    if ultimo is None:
-        patron, filtro = r".*[.]csv", ""
-    else:
-        corte = (ultimo - dt.timedelta(days=DIAS_REPASO)).replace(hour=0, minute=0, second=0, microsecond=0)
-        hoy = dt.datetime.utcnow()
-        patron = r".*(" + "|".join(_meses(corte, hoy)) + r")/[0-9]+[.]csv"
-        filtro = f"WHERE FECHA_HORA >= '{corte:%Y-%m-%d %H:%M:%S}'::TIMESTAMP_NTZ"
+    # Meses disponibles en el repositorio (data/<carpeta>/AAAA/MM/DD.csv)
+    meses = set()
+    for r in session.sql(f"LS {origen}/{carpeta}/").collect():
+        m = re.search(carpeta + r"/(\d{4}/\d{2})/\d{2}[.]csv$", str(_fila(r)["name"]))
+        if m:
+            meses.add(m.group(1))
+    if not meses:
+        return f"{tabla}: no hay ficheros en el repositorio"
 
-    session.sql(f"REMOVE {stage}/{carpeta}/ PATTERN = '{patron}'").collect()
-    try:
-        session.sql(f"COPY FILES INTO {stage}/{carpeta}/ FROM {origen}/{carpeta}/ PATTERN = '{patron}'").collect()
-    except Exception as e:
-        if "does not exist" in str(e) or "No files" in str(e):
-            return f"{tabla}: no hay ficheros en el repositorio"
-        raise
+    # Primera vez: todos los meses. Después: solo desde unos días antes del último dato cargado
+    ultimo = session.sql(f"SELECT MAX(FECHA_HORA) FROM {esquema}.{tabla}").collect()[0][0]
+    filtro = ""
+    if ultimo is not None:
+        corte = (ultimo - dt.timedelta(days=DIAS_REPASO)).replace(hour=0, minute=0, second=0, microsecond=0)
+        meses = {x for x in meses if x >= f"{corte:%Y/%m}"}
+        filtro = f"WHERE FECHA_HORA >= '{corte:%Y-%m-%d %H:%M:%S}'::TIMESTAMP_NTZ"
+    meses = sorted(meses)
+
+    # Copiar del repositorio (solo lectura) a un stage interno, mes a mes
+    for mes in meses:
+        session.sql(f"COPY FILES INTO {stage}/{carpeta}/{mes}/ FROM {origen}/{carpeta}/{mes}/").collect()
+    patron = r".*(" + "|".join(meses) + r")/[0-9]+[.]csv"
 
     sel = ", ".join(f"TRY_TO_DOUBLE(${i + 3}::STRING) AS {c}" for i, c in enumerate(CONT))
     upd = ", ".join(f"{c} = n.{c}" for c in CONT)
@@ -87,7 +89,7 @@ def main(session, repo: str) -> str:
 
     # Tablas pequeñas: se reemplazan enteras en cada carga
     session.sql(f"""COPY FILES INTO {stage}/ FROM {origen}/
-                    FILES = ('estaciones.csv', 'bandas_ica.csv')""").collect()
+                    PATTERN = '.*(estaciones|bandas_ica)[.]csv'""").collect()
     session.sql(f"""
         CREATE OR REPLACE TABLE {esquema}.ESTACIONES AS
         SELECT $1::STRING AS ESTACION, $2::STRING AS NOMBRE, $3::STRING AS TIPO, $4::STRING AS AREA,
