@@ -1,0 +1,41 @@
+name: Descargar calidad del aire (EEA)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "25 * * * *"   # cada hora: añade las horas nuevas publicadas por la EEA
+    - cron: "45 3 * * 1"   # los lunes: refresca también el listado de estaciones
+
+concurrency:
+  group: descarga
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  descargar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar librerías
+        run: pip install pandas pyarrow requests
+      - name: Descargar horas nuevas
+        run: |
+          if [ "${{ github.event.schedule }}" = "45 3 * * 1" ]; then
+            python scripts/descargar_eea.py --estaciones
+          else
+            python scripts/descargar_eea.py
+          fi
+      - name: Guardar
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Calidad del aire $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git pull --rebase -q || true
+          git push
