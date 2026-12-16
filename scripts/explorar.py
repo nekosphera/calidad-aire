@@ -1,13 +1,11 @@
 """Exploración temporal (se borrará)."""
-import io, requests
-from pypdf import PdfReader
-UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36"}
-for u in ("https://www.juntadeandalucia.es/medioambiente/atmosfera/informes_siva/meses26/IMA2604.pdf",
-          "https://www.juntadeandalucia.es/medioambiente/atmosfera/informes_siva/meses25/IMA2509.pdf"):
-    r = requests.get(u, headers=UA, timeout=300)
-    print("###", u, r.status_code, len(r.content), r.headers.get("content-type"))
-    if r.ok and r.content[:4] == b"%PDF":
-        pdf = PdfReader(io.BytesIO(r.content))
-        t = "\n".join(f"=== PAG {i}\n" + (p.extract_text(extraction_mode="layout") or "") for i, p in enumerate(pdf.pages[:25]))
-        print(t[:60000])
+import requests
+API = "https://eeadmz1-downloads-api-appservice.azurewebsites.net/"
+for u in ("swagger/v1/swagger.json", "swagger/v2/swagger.json", "swagger/swagger.json"):
+    r = requests.get(API + u, timeout=60); print("###", u, r.status_code)
+    if r.ok:
+        for p, d in r.json().get("paths", {}).items(): print(p, list(d))
         break
+r = requests.get("https://wmts.mapama.gob.es/sig-api/ogc/features/v1/collections", params={"f": "json"}, timeout=120)
+for c in r.json().get("collections", []):
+    print("COL", c.get("id"), "|", c.get("title"))
